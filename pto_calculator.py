@@ -37,13 +37,28 @@ def _normalize_column(header: str) -> str:
 
 
 def _find_column(headers: list[str], candidates: list[str]) -> int | None:
-    """Find the index of a column matching any of the candidate names."""
+    """Find the index of a column matching any of the candidate names.
+
+    Uses word-boundary-aware matching to avoid false positives
+    (e.g. 'ot' should not match 'total_hours').
+    """
     normalized = [_normalize_column(h) for h in headers]
+
+    # Pass 1: exact match
     for candidate in candidates:
         candidate_norm = _normalize_column(candidate)
         for i, h in enumerate(normalized):
-            if candidate_norm in h or h in candidate_norm:
+            if h == candidate_norm:
                 return i
+
+    # Pass 2: word-boundary match (split on underscores)
+    for candidate in candidates:
+        candidate_words = set(_normalize_column(candidate).split("_"))
+        for i, h in enumerate(normalized):
+            header_words = set(h.split("_"))
+            if candidate_words.issubset(header_words):
+                return i
+
     return None
 
 

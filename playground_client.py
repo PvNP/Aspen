@@ -259,7 +259,10 @@ def fetch_staff_hours(
     results = {}
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=config.HEADLESS)
+        browser = p.chromium.launch(
+            headless=config.HEADLESS,
+            args=["--no-sandbox", "--disable-setuid-sandbox"],
+        )
         context = browser.new_context(accept_downloads=True)
         page = context.new_page()
 
