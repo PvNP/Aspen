@@ -13,6 +13,32 @@ from playwright.sync_api import sync_playwright, Page, Browser
 import config
 
 
+def _find_chromium_executable() -> str | None:
+    """Find a usable Chromium executable from Playwright's cache.
+
+    Handles version mismatches between the installed Playwright package
+    and pre-downloaded browser binaries.
+    """
+    cache_dir = os.path.expanduser("~/.cache/ms-playwright")
+    if not os.path.isdir(cache_dir):
+        return None
+
+    # Look for any chromium installation (prefer full chromium over headless shell)
+    for entry in sorted(os.listdir(cache_dir), reverse=True):
+        if entry.startswith("chromium-"):
+            candidate = os.path.join(cache_dir, entry, "chrome-linux", "chrome")
+            if os.path.isfile(candidate):
+                return candidate
+
+    for entry in sorted(os.listdir(cache_dir), reverse=True):
+        if entry.startswith("chromium_headless_shell"):
+            candidate = os.path.join(cache_dir, entry, "chrome-linux", "headless_shell")
+            if os.path.isfile(candidate):
+                return candidate
+
+    return None
+
+
 def _ensure_dirs():
     os.makedirs(config.DOWNLOAD_DIR, exist_ok=True)
     os.makedirs(config.OUTPUT_DIR, exist_ok=True)
@@ -259,10 +285,17 @@ def fetch_staff_hours(
     results = {}
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=config.HEADLESS,
-            args=["--no-sandbox", "--disable-setuid-sandbox"],
-        )
+        launch_kwargs = {
+            "headless": config.HEADLESS,
+            "args": ["--no-sandbox", "--disable-setuid-sandbox"],
+        }
+        # If the default Playwright browser binary is missing, try to
+        # find a compatible one from the cache (handles version mismatches).
+        chromium_path = _find_chromium_executable()
+        if chromium_path:
+            launch_kwargs["executable_path"] = chromium_path
+
+        browser = p.chromium.launch(**launch_kwargs)
         context = browser.new_context(accept_downloads=True)
         page = context.new_page()
 
